@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marine Life 3D Exhibition</title>
+<meta name="claude:search" content="An interactive 3D biology exhibit of a common starfish and a moon jellyfish. Rotate and zoom each animal, tap anatomical labels to read about each structure, compare upper and lower views, and run a presentation mode. Styled like a deep-ocean science museum for Grade 11 students.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#e8f4f7;--dim:#9fbdc8;--line:rgba(150,215,230,.2);--glass:rgba(5,24,38,.78);--gold:#f3c778;--aqua:#6fe0e0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#021019;color:var(--ink);font:400 14px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;line-height:1.1}
+button{font:500 13px Inter,system-ui,sans-serif;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--aqua)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1c1204}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:fixed;inset:0;display:grid;grid-template:"head head" auto "stage panel" minmax(0,1fr) "tools panel" auto / minmax(0,1fr) 360px;
+background:radial-gradient(120% 90% at 50% -10%,#14708a 0%,#07354f 38%,#03182a 68%,#010a12 100%)}
+#rays{position:absolute;inset:-20% -20% 0;pointer-events:none;opacity:.5;background:repeating-linear-gradient(103deg,transparent 0 6%,rgba(150,230,240,.09) 9%,transparent 13% 19%);-webkit-mask:linear-gradient(#000,transparent 75%);mask:linear-gradient(#000,transparent 75%);animation:sway 14s ease-in-out infinite alternate}
+@keyframes sway{to{transform:translateX(5%) skewX(-4deg)}}
+header{grid-area:head;position:relative;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:25px;font-weight:700}
+header h1 small{display:block;font:500 11px Inter,sans-serif;letter-spacing:.04em;color:var(--dim)}
+.group{display:flex;gap:6px;flex-wrap:wrap}
+#stage{grid-area:stage;position:relative;min-height:0}
+#stage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#overlay svg{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;left:0;top:0;pointer-events:auto;padding:4px 11px;font-size:12px;backdrop-filter:blur(6px)}
+.tag.back{opacity:.45}
+#plate{position:absolute;left:18px;top:12px;pointer-events:none;text-shadow:0 2px 10px #000}
+#plate h2{font-size:30px}
+#plate i{font:italic 500 18px 'Cormorant Garamond',serif;color:var(--gold)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--dim)}
+#tools{grid-area:tools;position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px 12px}
+#tools label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+#tools input{width:110px;accent-color:#f3c778}
+aside{grid-area:panel;position:relative;overflow-y:auto;background:var(--glass);border-left:1px solid var(--line);padding:16px 20px 30px;backdrop-filter:blur(10px)}
+aside h2{font-size:27px;margin:14px 0 8px;color:var(--gold)}
+aside h3{font-size:19px;margin:16px 0 2px}
+aside p{color:#cfe3ea}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#chips button{padding:5px 11px;font-size:12px}
+#present{display:none;position:absolute;left:18px;bottom:18px;width:min(430px,calc(100% - 36px));background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+#present h3{font-size:23px;color:var(--gold);margin:8px 0 4px}
+#present .group{margin-top:10px}
+#restore{display:none;position:fixed;right:12px;bottom:12px;z-index:5;opacity:.45}
+.presenting #app{grid-template-columns:minmax(0,1fr) 0}
+.presenting aside,.presenting #tools{display:none}
+.presenting #present{display:block}
+.presenting #plate h2{font-size:44px}
+.clean header,.clean aside,.clean #tools,.clean #overlay,.clean #plate,.clean #present{display:none!important}
+.clean #app{grid-template:"stage" 1fr / 1fr}
+.clean #restore{display:block}
+@media (max-width:820px){
+ #app,.presenting #app{grid-template:"head" auto "stage" minmax(0,1fr) "tools" auto "panel" 32% / minmax(0,1fr)}
+ .presenting #app{grid-template-rows:auto minmax(0,1fr) 0 0}
+ header{padding:8px 10px;gap:6px} header h1{font-size:19px} header h1 small{display:none}
+ button{padding:7px 11px;font-size:12px}
+ #tools{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:6px 10px}
+ aside{border-left:0;border-top:1px solid var(--line);padding:10px 14px 24px}
+ #plate{left:10px;top:6px} #plate h2,.presenting #plate h2{font-size:22px} #plate i{font-size:15px}
+ #present{left:8px;bottom:8px;width:calc(100% - 16px);max-height:48%;overflow:auto;padding:10px 12px;font-size:12px}
+}
+</style>
+<div id="app">
+ <div id="rays"></div>
+ <header>
+  <h1>Hall of Ocean Life<small>Interactive 3D biology exhibition</small></h1>
+  <div class="group" role="group" aria-label="Choose animal">
+   <button id="bStar" aria-pressed="true">Starfish</button><button id="bJelly" aria-pressed="false">Jellyfish</button>
+  </div>
+  <div class="group">
+   <button id="bPresent" aria-pressed="false">Presentation</button><button id="bClean">Hide interface</button>
+  </div>
+ </header>
+ <main id="stage">
+  <div id="msg">Preparing the exhibit…</div>
+  <div id="overlay"><svg id="lines"></svg></div>
+  <div id="plate"><h2 id="pName"></h2><i id="pSci"></i></div>
+  <div id="present">
+   <div id="pClass"></div><p id="pIntro"></p>
+   <h3 id="tourName"></h3><p id="tourText"></p>
+   <div class="group"><button id="bPrev">Previous</button><button id="bNext">Next</button><button id="bTour" aria-pressed="false">Auto tour</button><button id="bExit">Exit</button></div>
+  </div>
+ </main>
+ <nav id="tools" aria-label="View controls">
+  <button id="bUp">Upper view</button><button id="bDown">Lower view</button>
+  <button id="bIn" aria-label="Zoom in">Zoom +</button><button id="bOut" aria-label="Zoom out">Zoom −</button>
+  <button id="bSpin" aria-pressed="true">Auto rotate</button><button id="bPause" aria-pressed="false">Pause</button>
+  <button id="bLabels" aria-pressed="true">Labels</button><button id="bReset">Reset camera</button>
+  <label>Turn <input id="turn" type="range" min="-180" max="180" value="0"></label>
+  <label>Tilt <input id="tilt" type="range" min="-180" max="180" value="0"></label>
+ </nav>
+ <aside>
+  <div class="group"><button id="tPart" aria-pressed="true">Structures</button><button id="tAnimal" aria-pressed="false">About the animal</button></div>
+  <section id="part"><h2 id="sName"></h2><p id="sText"></p><div id="chips"></div></section>
+  <section id="animal" hidden></section>
+ </aside>
+</div>
+<button id="restore">Show interface</button>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+
+<script type="module">
+/* ===================== 1. EDUCATIONAL CONTENT ===================== */
+const DATA = {
+ star: {
+  name:'Common Starfish', sci:'Asterias rubens',
+  classes:'Animalia › Echinodermata › Asteroidea › Forcipulatida › Asteriidae',
+  intro:'A slow but powerful seabed predator. It has no brain and no blood-filled heart pump like ours, yet it moves on hundreds of water-powered tube feet.',
+  about:[
+   ['Classification','Kingdom Animalia, Phylum Echinodermata ("spiny skin"), Class Asteroidea, Order Forcipulatida, Family Asteriidae, species Asterias rubens. Echinoderms are deuterostomes, so they are more closely related to vertebrates than to jellyfish or insects.'],
+   ['Habitat','Marine only. Asterias rubens lives in the north-east Atlantic, from the lower shore into deeper water, especially on rocks and mussel beds.'],
+   ['Body symmetry','Adults show pentaradial (five-part) symmetry. The larvae are bilaterally symmetrical, which shows that echinoderms evolved from bilateral ancestors.'],
+   ['Body organization','Organ-system level. Triploblastic with a true coelom. An internal skeleton of calcium carbonate ossicles lies under the skin. A water vascular system works the tube feet. A nerve ring and radial nerves replace a brain. Thin skin gills (papulae) and tube feet exchange gases.'],
+   ['Feeding','Carnivore of mussels, clams and barnacles. It pulls the shells slightly apart with its tube feet, pushes its cardiac stomach out through its mouth and begins digestion outside the body. Digestion is completed by the pyloric caeca in the arms.'],
+   ['Locomotion','Tube feet extend by water pressure, grip with sticky secretions (helped by suction), shorten and release. Hundreds working in turn let the animal creep in any direction.'],
+   ['Reproduction','Separate sexes. Eggs and sperm are released into the sea (external fertilisation). The zygote develops into a bipinnaria and then a brachiolaria larva before metamorphosis.'],
+   ['Unique characteristics','Water vascular system, eversible stomach, tiny pincers (pedicellariae) that keep the skin clean, and regeneration of lost arms, normally when the central disc survives.']]
+ },
+ jelly: {
+  name:'Moon Jellyfish', sci:'Aurelia aurita',
+  classes:'Animalia › Cnidaria › Scyphozoa › Semaeostomeae › Ulmaridae',
+  intro:'A drifting animal that is about 95% water. It has no brain, heart or blood. Four violet horseshoes seen through the bell are its gonads.',
+  about:[
+   ['Classification','Kingdom Animalia, Phylum Cnidaria, Class Scyphozoa (true jellyfish), Order Semaeostomeae, Family Ulmaridae, species Aurelia aurita.'],
+   ['Habitat','Coastal marine waters, harbours and estuaries, usually near the surface. It tolerates a wide range of temperature and salinity. Very similar Aurelia species live around the world.'],
+   ['Body symmetry','Radial symmetry, arranged in fours (tetramerous): four oral arms, four gonads and four gastric pouches.'],
+   ['Body organization','Tissue level. Diploblastic: an outer epidermis and inner gastrodermis separated by jelly-like mesoglea. One opening serves as both mouth and anus. A nerve net replaces a brain.'],
+   ['Feeding','Eats zooplankton, small larvae and fish eggs. Stinging cells (cnidocytes with nematocysts) and mucus trap prey. Cilia move food to the margin, the oral arms collect it and carry it to the mouth.'],
+   ['Locomotion','Jet propulsion. Muscles contract the bell and push water out underneath; the elastic mesoglea springs it open again. It is a weak swimmer and largely drifts with currents.'],
+   ['Reproduction','Life cycle alternates forms. Medusae (separate sexes) reproduce sexually: zygote → planula larva → polyp. The polyp reproduces asexually by budding and by strobilation, releasing ephyrae that grow into medusae.'],
+   ['Unique characteristics','Both medusa and polyp stages, stinging nematocysts, eight sense organs (rhopalia) for balance and light, and very low energy use for swimming.']]
+ }
+};
+
+/* key, name, explanation */
+const PARTS = {
+ star: [
+  ['disc','Central disc','The hub where the five arms meet. It holds the stomach, the nerve ring and the ring canal of the water vascular system.'],
+  ['arms','Arms (rays)','Five arms extend from the disc. Each contains a pair of digestive glands (pyloric caeca), a pair of gonads, a radial canal and a radial nerve.'],
+  ['madreporite','Madreporite','A porous, sieve-like plate on the upper surface, off-centre between two arms. It connects seawater with the water vascular system.'],
+  ['spines','Spines','Short projections of the calcareous skeleton. They protect the animal. In A. rubens a row of pale spines often runs along the middle of each arm.'],
+  ['eyes','Eyespots','One red light-sensitive spot at the tip of each arm, on the underside of the upturned end. It detects light and dark and rough shapes.'],
+  ['mouth','Mouth','In the centre of the lower (oral) surface. The cardiac stomach can be turned out through it. The anus is a tiny pore on the upper surface.'],
+  ['grooves','Ambulacral grooves','A furrow running from the mouth to each arm tip on the lower surface. It houses the tube feet and is edged by protective spines.'],
+  ['feet','Tube feet','Soft, water-filled cylinders with sticky tips. A. rubens has four rows in each groove. They move the animal, hold prey and help exchange gases.']
+ ],
+ jelly: [
+  ['bell','Bell (umbrella)','A saucer-shaped body of mesoglea between two thin cell layers. The upper side is the exumbrella and the lower side the subumbrella. Its edge is notched into eight lobes.'],
+  ['tentacles','Tentacles','Many fine tentacles fringe the bell margin. They carry cnidocytes that help catch plankton. In moon jellies they are short compared with other jellyfish.'],
+  ['arms','Oral arms','Four frilled arms hang from the corners of the mouth. A moon jellyfish has four, not eight. They collect food and, in females, brood developing larvae.'],
+  ['mouth','Mouth','A four-cornered opening at the end of a short stalk (manubrium) under the bell. It takes in food and also expels waste.'],
+  ['radial','Radial canals','Sixteen canals run from the stomach region to the margin. Some branch and some do not. They distribute digested food and dissolved gases.'],
+  ['ring','Ring canal','A circular canal around the bell margin that joins the outer ends of the radial canals.'],
+  ['gonads','Gonads','Four horseshoe-shaped reproductive organs on the floor of the gastric pouches. They make eggs or sperm and are clearly visible through the bell.'],
+  ['cavity','Gastrovascular cavity','A central stomach with four gastric pouches, continuous with the canals. It both digests food and circulates it.'],
+  ['rhopalia','Rhopalia','Eight small sense organs in the notches of the margin. They detect gravity and light and help set the rhythm of swimming.']
+ ]
+};
+
+/* ===================== 2. PAGE STATE AND PANELS ===================== */
+const $ = id => document.getElementById(id);
+const state = {animal:'star', part:null, spin:!matchMedia('(prefers-reduced-motion: reduce)').matches, paused:false, labels:true, tour:0, auto:false};
+let view = null; /* 3D engine, filled in after Three.js loads */
+
+function renderAnimal(){
+ const d = DATA[state.animal];
+ $('pName').textContent = d.name; $('pSci').textContent = d.sci;
+ $('pClass').textContent = d.classes; $('pIntro').textContent = d.intro;
+ $('animal').innerHTML = `<h2>${d.name}</h2><p>${d.intro}</p>` + d.about.map(([h,t])=>`<h3>${h}</h3><p>${t}</p>`).join('');
+ $('chips').innerHTML = '';
+ PARTS[state.animal].forEach(([k,n])=>{
+  const b = document.createElement('button'); b.textContent = n; b.dataset.k = k; b.onclick = ()=>select(k); $('chips').append(b);
+ });
+ $('bStar').setAttribute('aria-pressed', state.animal==='star');
+ $('bJelly').setAttribute('aria-pressed', state.animal==='jelly');
+ $('bUp').textContent = state.animal==='star' ? 'Upper view' : 'Top view';
+ $('bDown').textContent = state.animal==='star' ? 'Lower view' : 'Underside';
+}
+function select(key, fly=true){
+ state.part = key;
+ const p = PARTS[state.animal].find(x=>x[0]===key);
+ $('sName').textContent = p ? p[1] : 'Explore the anatomy';
+ $('sText').textContent = p ? p[2] : 'Tap a label on the model or a name below. Drag to rotate; pinch or scroll to zoom.';
+ $('tourName').textContent = p ? p[1] : ''; $('tourText').textContent = p ? p[2] : '';
+ [...$('chips').children].forEach(b=>b.setAttribute('aria-pressed', b.dataset.k===key));
+ if(p){ tab(true); state.tour = PARTS[state.animal].indexOf(p); }
+ view?.highlight(key, fly);
+}
+function tab(parts){
+ $('part').hidden = !parts; $('animal').hidden = parts;
+ $('tPart').setAttribute('aria-pressed', parts); $('tAnimal').setAttribute('aria-pressed', !parts);
+}
+function switchAnimal(a){
+ if(a===state.animal) return;
+ state.animal = a; state.tour = 0; renderAnimal(); select(null); view?.show(a);
+ if(document.body.classList.contains('presenting')) step(0);
+}
+function fromHash(){ const h = location.hash.slice(1); if(h==='jellyfish') switchAnimal('jelly'); else if(h==='starfish') switchAnimal('star'); }
+addEventListener('hashchange', fromHash);
+function step(i){ const l = PARTS[state.animal]; select(l[(i+l.length)%l.length][0]); }
+let tourTimer = 0;
+function autoTour(on){
+ state.auto = on; $('bTour').setAttribute('aria-pressed', on); clearInterval(tourTimer);
+ if(on) tourTimer = setInterval(()=>{ if(!state.paused) step(state.tour+1); }, 7000);
+}
+function presentation(on){
+ document.body.classList.toggle('presenting', on); $('bPresent').setAttribute('aria-pressed', on);
+ view?.resize();
+ if(on) step(0); else autoTour(false);
+}
+$('bStar').onclick = ()=>switchAnimal('star');
+$('bJelly').onclick = ()=>switchAnimal('jelly');
+$('tPart').onclick = ()=>tab(true);
+$('tAnimal').onclick = ()=>tab(false);
+$('bPresent').onclick = ()=>presentation(!document.body.classList.contains('presenting'));
+$('bExit').onclick = ()=>presentation(false);
+$('bPrev').onclick = ()=>step(state.tour-1);
+$('bNext').onclick = ()=>step(state.tour+1);
+$('bTour').onclick = ()=>autoTour(!state.auto);
+$('bClean').onclick = ()=>{ document.body.classList.add('clean'); document.documentElement.requestFullscreen?.().catch(()=>{}); };
+$('restore').onclick = ()=>{ document.body.classList.remove('clean'); if(document.fullscreenElement) document.exitFullscreen(); };
+$('bSpin').onclick = ()=>{ state.spin = !state.spin; $('bSpin').setAttribute('aria-pressed', state.spin); if(state.spin && state.part) select(null); };
+$('bPause').onclick = ()=>{ state.paused = !state.paused; $('bPause').setAttribute('aria-pressed', state.paused); $('bPause').textContent = state.paused?'Resume':'Pause'; };
+$('bLabels').onclick = ()=>{ state.labels = !state.labels; $('bLabels').setAttribute('aria-pressed', state.labels); };
+$('bSpin').setAttribute('aria-pressed', state.spin);
+addEventListener('keydown', e=>{
+ if(e.key==='Escape'){ $('restore').onclick(); presentation(false); }
+ if(e.key==='h' || e.key==='H') document.body.classList.contains('clean') ? $('restore').onclick() : $('bClean').onclick();
+ if(document.body.classList.contains('presenting') && e.target.tagName!=='INPUT'){
+  if(e.key==='ArrowRight') step(state.tour+1);
+  if(e.key==='ArrowLeft') step(state.tour-1);
+ }
+});
+renderAnimal(); select(null); fromHash();
+
+/* ===================== 3. 3D ENGINE ===================== */
+/* ---------- shared helpers ---------- */
+function seeded(seed){ return ()=> (seed = (seed*16807) % 2147483647) / 2147483647; }
+let THREE, OrbitControls;
+const V = (x=0,y=0,z=0)=> new THREE.Vector3(x,y,z);
+function gridGeometry(cols, rows, fn, flip=false){
+ const pos = new Float32Array((cols+1)*(rows+1)*3), uv = new Float32Array((cols+1)*(rows+1)*2), idx = [];
+ for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+  const k = j*(cols+1)+i, p = fn(i/cols, j/rows);
+  pos.set(p, k*3); uv.set([p[0]*.35+.5, p[2]*.35+.5], k*2);
+ }
+ for(let j=0;j<rows;j++) for(let i=0;i<cols;i++){
+  const a = j*(cols+1)+i, b = a+1, c = a+cols+1, d = c+1;
+  flip ? idx.push(a,c,b, b,c,d) : idx.push(a,b,c, b,d,c);
+ }
+ const g = new THREE.BufferGeometry();
+ g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+ g.setAttribute('uv', new THREE.BufferAttribute(uv,2));
+ g.setIndex(idx); g.computeVertexNormals();
+ return g;
+}
+function speckleTexture(){
+ const c = document.createElement('canvas'); c.width = c.height = 512;
+ const x = c.getContext('2d'), r = seeded(7);
+ x.fillStyle = '#777'; x.fillRect(0,0,512,512);
+ for(let i=0;i<5000;i++){
+  const v = 60 + r()*180|0; x.fillStyle = `rgb(${v},${v},${v})`;
+  x.beginPath(); x.arc(r()*512, r()*512, 1+r()*3.5, 0, 7); x.fill();
+ }
+ const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+
+/* ===================== 4. STARFISH MODULE ===================== */
+function createStarfish(low){
+ const group = new THREE.Group(), rand = seeded(11);
+ const L = 2.6, SECTOR = Math.PI*2/5;
+ const armAngle = i => -Math.PI/2 + i*SECTOR;           /* arm 0 points away from the viewer */
+ const width = s => (0.47 - 0.31*Math.min(s,L)/L) * Math.sqrt(Math.max(0, 1-Math.pow(Math.max(s,0)/L, 10)));
+ const curl = s => 3.2*Math.pow(Math.max(0, s/L-.7), 2);
+ const outline = d => { let lo=0, hi=L+.01; for(let i=0;i<26;i++){ const m=(lo+hi)/2; Math.abs(m*Math.sin(d)) < width(m*Math.cos(d)) ? lo=m : hi=m; } return lo; };
+ const profile = (s,l) => { const w = width(s); const q = Math.min(1, Math.max(w>1e-4 ? Math.abs(l)/w : 1, Math.pow(Math.max(s,0)/L, 14))); return Math.sqrt(1-q*q); };
+ const thick = s => .36 - .22*Math.min(Math.max(s,0),L)/L;
+ const topY = (s,l,rho) => thick(s)*Math.pow(profile(s,l), .85) + .08*Math.exp(-rho*rho/.22) + curl(s);
+ const botY = (s,l,rho) => {
+  const groove = Math.exp(-Math.pow(l/.07,2)) * Math.min(1, Math.max(0,(rho-.08)/.2)) * Math.min(1, Math.max(0,(L-.06-s)/.3));
+  return -(.17 - .07*Math.min(s,L)/L)*Math.pow(profile(s,l), .6) + .085*groove + curl(s);
+ };
+ /* arm-local (along s, across l) -> model space */
+ const at = (arm, s, l, y) => { const a = armAngle(arm); return V(Math.cos(a)*s - Math.sin(a)*l, y, Math.sin(a)*s + Math.cos(a)*l); };
+ const top = (arm,s,l,lift=0) => at(arm,s,l, topY(s,l,Math.hypot(s,l))+lift);
+ const bot = (arm,s,l,lift=0) => at(arm,s,l, botY(s,l,Math.hypot(s,l))-lift);
+
+ /* body surfaces: one polar grid covering all five rays */
+ const N = low ? 60 : 96, COLS = N*5, ROWS = low ? 54 : 84;
+ const surface = upper => (u,v) => {
+  const c = Math.min(u*5, 4.99999), arm = Math.floor(u===1 ? 4 : c);
+  const t = (u===1 ? 1 : c-arm)*2-1, d = Math.sign(t)*Math.pow(Math.abs(t),1.5)*SECTOR/2;
+  const rho = outline(d)*Math.sin(v*Math.PI/2), s = rho*Math.cos(d), l = rho*Math.sin(d);
+  const p = at(arm, s, l, v===1 ? curl(s) : (upper?topY:botY)(s,l,rho));
+  return [p.x,p.y,p.z];
+ };
+ const bump = speckleTexture();
+ function paint(geo, upper){
+  const p = geo.attributes.position, col = new Float32Array(p.count*3), r = seeded(upper?3:5);
+  const c = new THREE.Color(), dark = new THREE.Color(upper?0x9e2a10:0xd9793f), mid = new THREE.Color(upper?0xdd5a1e:0xefa362), pale = new THREE.Color(upper?0xf6a14c:0xf8cf98);
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i), z=p.getZ(i);
+   const n = .5 + .28*Math.sin(x*9.1+Math.sin(z*7.3)*2)*Math.sin(z*8.7+x*3.1) + .3*(r()-.5);
+   n<.5 ? c.copy(dark).lerp(mid, Math.max(0,n*2)) : c.copy(mid).lerp(pale, Math.min(1,n*2-1));
+   col.set([c.r,c.g,c.b], i*3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+  return col.slice();
+ }
+ const skin = () => new THREE.MeshStandardMaterial({vertexColors:true, roughness:.72, bumpMap:bump, bumpScale:2.2, side:THREE.DoubleSide});
+ const bodies = [true,false].map(upper=>{
+  const geo = gridGeometry(COLS, ROWS, surface(upper), !upper), base = paint(geo, upper);
+  const m = new THREE.Mesh(geo, skin()); m.castShadow = m.receiveShadow = true; group.add(m);
+  return {geo, base};
+ });
+ function tintRegion(which){
+  const gold = new THREE.Color(0xffe08a);
+  for(const {geo,base} of bodies){
+   const p = geo.attributes.position, c = geo.attributes.color;
+   for(let i=0;i<p.count;i++){
+    const rho = Math.hypot(p.getX(i), p.getZ(i));
+    const hit = which==='disc' ? rho<.72 : which==='arms' ? rho>.72 : false;
+    const k = hit ? .55 : 0;
+    c.setXYZ(i, base[i*3]*(1-k)+gold.r*k, base[i*3+1]*(1-k)+gold.g*k, base[i*3+2]*(1-k)+gold.b*k);
+   }
+   c.needsUpdate = true;
+  }
+ }
+
+ /* instancing helper: place a unit shape (pointing +Y) at p along dir */
+ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0,1,0);
+ function instances(geo, color, list, extra={}){
+  const mat = new THREE.MeshStandardMaterial({color, roughness:.55, ...extra});
+  const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+  list.forEach(([p,dir,sx,sy],i)=>{ Q.setFromUnitVectors(UP, dir.clone().normalize()); M.compose(p,Q,V(sx,sy,sx)); mesh.setMatrixAt(i,M); });
+  mesh.castShadow = true; group.add(mesh); return mesh;
+ }
+ const normalTop = (arm,s,l) => { const e=.012; return top(arm,s+e,l).sub(top(arm,s-e,l)).cross(top(arm,s,l+e).sub(top(arm,s,l-e))).multiplyScalar(-1).normalize(); };
+ const knob = new THREE.ConeGeometry(1,1.4,7); knob.translate(0,.4,0);
+
+ /* spines: median row, marginal rows and scattered tubercles */
+ const spines = [], bumps = [];
+ const add = (list,arm,s,l,size,h) => { let n = normalTop(arm,s,l); if(n.y<0) n.negate(); list.push([top(arm,s,l,-.004), n, size, h]); };
+ for(let a=0;a<5;a++){
+  for(let s=.45;s<L-.12;s+=.105) add(spines,a,s,(rand()-.5)*.035, .03*(1-s/L*.45), .048);
+  for(let s=.75;s<L-.1;s+=.09) for(const side of [-1,1]) add(spines,a,s,side*width(s)*.82, .022, .044);
+  for(let i=0;i<(low?170:300);i++){
+   const s = .1+Math.pow(rand(),.9)*(L-.2), l = (rand()*2-1)*width(s)*.9;
+   if(Math.abs(Math.atan2(l,s)) > SECTOR/2) continue;
+   if(a===0 && Math.hypot(s-.36,l-.26)<.15) continue;
+   add(bumps,a,s,l, .013+rand()*.012, .016+rand()*.018);
+  }
+ }
+ const spineMesh = instances(knob, 0xffe3bd, spines), bumpMesh = instances(knob, 0xf7a35c, bumps);
+
+ /* madreporite: grooved plate between arm 0 and arm 1 */
+ const mc = document.createElement('canvas'); mc.width = mc.height = 128; const x = mc.getContext('2d');
+ x.fillStyle='#f4dfae'; x.fillRect(0,0,128,128); x.strokeStyle='#8a6432'; x.lineWidth=3;
+ for(let i=0;i<34;i++){ const a=i/34*Math.PI*2; x.beginPath(); x.moveTo(64+Math.cos(a)*8,64+Math.sin(a)*8); x.quadraticCurveTo(64+Math.cos(a+.35)*35,64+Math.sin(a+.35)*35,64+Math.cos(a+.15)*64,64+Math.sin(a+.15)*64); x.stroke(); }
+ const mt = new THREE.CanvasTexture(mc); mt.colorSpace = THREE.SRGBColorSpace;
+ const madMat = new THREE.MeshStandardMaterial({map:mt, roughness:.8});
+ const madAng = armAngle(0)+SECTOR/2, mr = .4;
+ const rhoS = mr*Math.cos(SECTOR/2), rhoL = mr*Math.sin(SECTOR/2);
+ const madPos = V(Math.cos(madAng)*mr, topY(rhoS,rhoL,mr)+.012, Math.sin(madAng)*mr);
+ const mad = new THREE.Mesh(new THREE.CylinderGeometry(.11,.125,.04,28), madMat); mad.position.copy(madPos); group.add(mad);
+
+ /* anus */
+ const anus = new THREE.Mesh(new THREE.TorusGeometry(.028,.012,8,20), new THREE.MeshStandardMaterial({color:0x7a2a12}));
+ anus.rotation.x = Math.PI/2; anus.position.set(0, topY(0,0,0)+.004, 0); group.add(anus);
+
+ /* mouth with oral spines */
+ const mouthY = botY(0,0,0), mouthMat = new THREE.MeshStandardMaterial({color:0xd9806a, roughness:.45});
+ const lip = new THREE.Mesh(new THREE.TorusGeometry(.12,.04,14,40), mouthMat); lip.rotation.x = Math.PI/2; lip.position.y = mouthY; group.add(lip);
+ const hole = new THREE.Mesh(new THREE.CircleGeometry(.105,32), new THREE.MeshStandardMaterial({color:0x2a0704, roughness:1}));
+ hole.rotation.x = Math.PI/2; hole.position.y = mouthY-.006; group.add(hole);
+ const oral = [];
+ for(let i=0;i<30;i++){ const a=i/30*Math.PI*2; oral.push([V(Math.cos(a)*.17, mouthY+.005, Math.sin(a)*.17), V(-Math.cos(a),-.55,-Math.sin(a)), .014, .06]); }
+ instances(knob, 0xffe9c8, oral);
+
+ /* ambulacral grooves: dark lining, edge spines */
+ const grooveMat = new THREE.MeshStandardMaterial({color:0x8a3a22, roughness:.8});
+ const edge = [];
+ for(let a=0;a<5;a++){
+  const pts = []; for(let s=.17;s<=L-.12;s+=.06) pts.push(bot(a,s,0,.006));
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 70, .018, 6), grooveMat));
+  for(let s=.26;s<L-.18;s+=.065) for(const side of [-1,1]){
+   const l = side*Math.min(.125, width(s)*.8);
+   edge.push([bot(a,s,l,-.005), at(a,0,-side*.4,-1), .013, .05]);
+  }
+ }
+ const edgeMesh = instances(knob, 0xffe3bd, edge);
+
+ /* tube feet: four rows per arm, animated as a travelling wave */
+ const feet = [];
+ for(let a=0;a<5;a++) for(let row=0;row<4;row++){
+  const lat = [-.07,-.025,.025,.07][row];
+  for(let s=.27+(row%2)*.035; s<L-.2; s+=low?.11:.078){
+   const l = lat*Math.min(1, width(s)/.2);
+   feet.push({base:at(a,s,l,botY(s,l,Math.hypot(s,l))+.012), dir:at(a,1,0,0), phase:s*7+row*1.7+a, len:.13+rand()*.035-.02*s/L});
+  }
+ }
+ const stalkGeo = new THREE.CylinderGeometry(.75,1,1,7,1,true); stalkGeo.translate(0,-.5,0);
+ const footMat = new THREE.MeshStandardMaterial({color:0xffdfae, roughness:.35, transparent:true, opacity:.94});
+ const stalks = new THREE.InstancedMesh(stalkGeo, footMat, feet.length);
+ const tips = new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,7), footMat, feet.length);
+ stalks.frustumCulled = tips.frustumCulled = false; group.add(stalks, tips);
+ const DOWN = V(0,-1,0), dir = V(), end = V(), S = V();
+ function animate(t){
+  feet.forEach((f,i)=>{
+   const w = Math.sin(t*2.2-f.phase), len = f.len*(1+.16*w);
+   dir.copy(DOWN).addScaledVector(f.dir, .42*Math.cos(t*2.2-f.phase)).normalize();
+   Q.setFromUnitVectors(DOWN, dir); M.compose(f.base, Q, S.set(.017,len,.017)); stalks.setMatrixAt(i,M);
+   end.copy(f.base).addScaledVector(dir,len); M.compose(end, Q, S.set(.022,.009,.022)); tips.setMatrixAt(i,M);
+  });
+  stalks.instanceMatrix.needsUpdate = tips.instanceMatrix.needsUpdate = true;
+ }
+ animate(0);
+
+ /* eyespots and terminal tentacles at the arm tips */
+ const eyeMat = new THREE.MeshStandardMaterial({color:0xd0101c, emissive:0x45000a, roughness:.2});
+ for(let a=0;a<5;a++){
+  const e = new THREE.Mesh(new THREE.SphereGeometry(.038,16,12), eyeMat); e.position.copy(at(a,L-.035,0,curl(L)-.04)); group.add(e);
+  const tt = new THREE.Mesh(new THREE.CylinderGeometry(.008,.016,.11,8), footMat); tt.position.copy(at(a,L+.04,0,curl(L))); tt.rotation.set(0,-armAngle(a),-Math.PI/2+.5,'YXZ'); group.add(tt);
+ }
+
+ /* anatomy anchors: position, outward direction, preferred camera direction */
+ const up = V(0,1,0), dn = V(0,-1,0), above = V(0,1,.45), below = V(0,-1,.45);
+ const anchors = {
+  disc:{p:()=>top(3,.28,0,.03), n:up, cam:above},
+  arms:{p:()=>top(1,1.5,0,.05), n:up, cam:above},
+  madreporite:{p:()=>madPos.clone().add(V(0,.035,0)), n:up, cam:V(.2,1,.25)},
+  spines:{p:()=>top(4,1.15,0,.05), n:up, cam:V(-.5,.75,.7)},
+  eyes:{p:()=>at(2,L-.03,0,curl(L)-.045), n:at(2,.7,0,-.7), cam:at(2,.85,0,-.3)},
+  mouth:{p:()=>V(0,mouthY-.02,0), n:dn, cam:below},
+  grooves:{p:()=>bot(1,1.35,0,.02), n:dn, cam:below},
+  feet:{p:()=>bot(3,1.0,.06,.14), n:dn, cam:V(-.35,-.8,.6)}
+ };
+ const glow = {spines:[spineMesh.material,bumpMesh.material], madreporite:[madMat], mouth:[mouthMat], grooves:[grooveMat,edgeMesh.material], feet:[footMat], eyes:[eyeMat]};
+ const baseGlow = new Map(Object.values(glow).flat().map(m=>[m, m.emissive.clone()]));
+ function highlight(key){
+  tintRegion(key);
+  baseGlow.forEach((c,m)=>m.emissive.copy(c));
+  (glow[key]||[]).forEach(m=>m.emissive.setHex(key==='eyes'?0xff2030:0x9a6a14));
+ }
+ return {group, anchors, animate, highlight, radius:2.85, home:V(0,.85,.62), up:V(0,1,.001), down:V(0,-1,.001)};
+}
+
+/* ===================== 5. JELLYFISH MODULE ===================== */
+function createJellyfish(low){
+ const group = new THREE.Group(), model = new THREE.Group(), rand = seeded(29);
+ model.position.y = .55; group.add(model);
+ const R = 1.6, TAU = Math.PI*2;
+ const uni = {uC:{value:0}};
+ const notch = th => Math.pow(Math.max(0, Math.cos(th*8)), 12);            /* 8 rhopalial notches */
+ const rim = th => R*(1 - .055*notch(th));
+ const exY = f => .78*Math.sqrt(Math.max(0,1-f*f*.97)) - .135;             /* upper surface */
+ const subY = f => .34*(1-f*f) - .03;                                      /* lower surface */
+ /* swimming pulse: the same formula runs in the shader and in JavaScript */
+ const pulse = (p) => { const f = Math.min(1.1, Math.hypot(p.x,p.z)/R), c = uni.uC.value; p.x *= 1-.2*c*f*f; p.z *= 1-.2*c*f*f; p.y += c*(.13*(1-f*f) - .2*f*f*f); return p; };
+ function living(mat, fresnel=0){
+  mat.onBeforeCompile = sh => {
+   sh.uniforms.uC = uni.uC;
+   sh.vertexShader = 'uniform float uC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    { float f = min(1.1, length(position.xz)/${R.toFixed(2)});
+      transformed.xz *= 1.0 - 0.2*uC*f*f;
+      transformed.y += uC*(0.13*(1.0-f*f) - 0.2*f*f*f); }`);
+   if(fresnel) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+    float rimF = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);
+    gl_FragColor.a = clamp(gl_FragColor.a + rimF*${fresnel.toFixed(2)}, 0.0, 1.0);`);
+  };
+  mat.customProgramCacheKey = () => 'jelly'+fresnel;
+  return mat;
+ }
+ const glass = (color, opacity, fres, emissive) => living(new THREE.MeshStandardMaterial({color, emissive, transparent:true, opacity, roughness:.22, metalness:.05, side:THREE.DoubleSide, depthWrite:false}), fres);
+ const mesh = (geo, mat, order=1) => { const m = new THREE.Mesh(geo,mat); m.renderOrder = order; m.frustumCulled = false; model.add(m); return m; };
+
+ /* bell: exumbrella and subumbrella */
+ const bellMat = glass(0x8fc4ff, .15, .55, 0x0b1f4a), underMat = glass(0xb59cff, .07, .25, 0x160a3a);
+ const bellGeo = fy => gridGeometry(low?96:160, low?28:44, (u,v)=>{ const th=u*TAU, f=Math.sin(v*Math.PI/2), r=f*rim(th); return [Math.cos(th)*r, fy(f), Math.sin(th)*r]; });
+ mesh(bellGeo(subY), underMat, 3);
+ mesh(bellGeo(exY), bellMat, 4);
+ const P = (th,f,lift=0) => V(Math.cos(th)*f*R, subY(f)+lift, Math.sin(th)*f*R);
+ const tube = (pts, rad, mat, order=1, closed=false) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,closed), Math.max(24,pts.length*3), rad, 7, closed), mat, order);
+
+ /* radial canals: k even = per-/interradial (branched), k odd = adradial (straight) */
+ const radialMat = living(new THREE.MeshStandardMaterial({color:0x9fd8ff, emissive:0x1b5a8c, transparent:true, opacity:.85}));
+ const line = (a,b,f0,f1) => { const pts=[]; for(let i=0;i<=12;i++){ const t=i/12; pts.push(P(a+(b-a)*t, f0+(f1-f0)*t, .03)); } return pts; };
+ for(let k=0;k<16;k++){
+  const th = k*TAU/16, inter = k%4===2, start = k%2 ? .36 : inter ? .4 : .14;
+  tube(line(th,th,start,.945), .014, radialMat);
+  if(k%2===0) for(const s of [-1,1]){
+   tube(line(th, th+s*.105, .52, .943), .01, radialMat);
+   tube(line(th+s*.035, th+s*.05, .66, .944), .007, radialMat);
+  }
+ }
+ /* ring canal */
+ const ringMat = living(new THREE.MeshStandardMaterial({color:0x6ff2f2, emissive:0x127a86}));
+ const ringPts = []; for(let i=0;i<128;i++){ const th=i/128*TAU; ringPts.push(P(th, .945*rim(th)/R, .03)); }
+ tube(ringPts, .022, ringMat, 1, true);
+
+ /* gastrovascular cavity: stomach with four interradial pouches */
+ const cavMat = glass(0x6a78ff, .3, .2, 0x1a1c6a);
+ mesh(gridGeometry(128, 12, (u,v)=>{ const th=u*TAU, edge=.2+.23*Math.pow(Math.sin(th*2)**2, 1.5), f=v*edge; const p=P(th,f, .02+.09*(1-v*v)); return [p.x,p.y,p.z]; }), cavMat, 2);
+
+ /* gonads: four horseshoes, open toward the mouth */
+ const gonadMat = living(new THREE.MeshStandardMaterial({color:0xd66ae8, emissive:0x6a1688, roughness:.4}));
+ for(let i=0;i<4;i++){
+  const th = Math.PI/4 + i*Math.PI/2, cx=Math.cos(th)*.47, cz=Math.sin(th)*.47, pts=[];
+  for(let j=0;j<=30;j++){
+   const a = th - 2.45 + j/30*4.9, x = cx+Math.cos(a)*.215, z = cz+Math.sin(a)*.215;
+   pts.push(V(x, subY(Math.hypot(x,z)/R)+.075, z));
+  }
+  tube(pts, .052, gonadMat);
+  tube(pts.map(p=>V(cx+(p.x-cx)*.72, p.y-.015, cz+(p.z-cz)*.72)), .018, gonadMat);
+ }
+
+ /* manubrium and four-cornered mouth */
+ const mouthMat = glass(0xc9a6ff, .5, .35, 0x3a1a6a);
+ const corner = th => 1 + .65*Math.pow(Math.abs(Math.cos(th*2)), 6);
+ const my = subY(0);
+ mesh(gridGeometry(96, 10, (u,v)=>{ const th=u*TAU, r=(.19-.07*v)*(1+(corner(th)-1)*v); return [Math.cos(th)*r, my-.36*v, Math.sin(th)*r]; }), mouthMat, 2);
+ const lipPts = []; for(let i=0;i<96;i++){ const th=i/96*TAU, r=.12*corner(th); lipPts.push(V(Math.cos(th)*r, my-.36, Math.sin(th)*r)); }
+ const lipMat = living(new THREE.MeshStandardMaterial({color:0xf0c4ff, emissive:0x5a2080}));
+ tube(lipPts, .02, lipMat, 2, true);
+
+ /* oral arms: four frilled, V-shaped ribbons at the perradii */
+ const armMat = glass(0xd6bcff, .58, .35, 0x46249a); armMat.onBeforeCompile = ()=>{}; armMat.customProgramCacheKey = ()=>'plain';
+ const AS = low?44:70, AW = 10;
+ function armCentre(i, v, t, out){
+  const th = i*Math.PI/2, root = pulse(V(Math.cos(th)*.17, my-.34, Math.sin(th)*.17));
+  const spread = .17 + .62*Math.sin(v*1.9) , sway = .17*v*Math.sin(t*1.3 - v*4.5 + i*1.7);
+  return out.set(Math.cos(th)*(spread-.17) - Math.sin(th)*sway + root.x, root.y - 1.95*v + uni.uC.value*.08*Math.sin(v*3), Math.sin(th)*(spread-.17) + Math.cos(th)*sway + root.z);
+ }
+ const arms = [0,1,2,3].map(i=>{
+  const geo = gridGeometry(AW, AS, ()=>[0,0,0]); mesh(geo, armMat, 2); return geo;
+ });
+ const C = V();
+ function shapeArms(t){
+  arms.forEach((geo,i)=>{
+   const th = i*Math.PI/2, ox=Math.cos(th), oz=Math.sin(th), p = geo.attributes.position;
+   for(let j=0;j<=AS;j++){
+    const v = j/AS; armCentre(i,v,t,C);
+    const w = .2*Math.pow(1-v,.6) + .012;
+    for(let k=0;k<=AW;k++){
+     const q = k/AW*2-1, a = Math.abs(q);
+     const frill = a*a*.055*Math.sin(v*58 + q*4 - t*2 + i);
+     p.setXYZ(j*(AW+1)+k, C.x - oz*q*w + ox*(a*w*.8+frill), C.y + frill*.7, C.z + ox*q*w + oz*(a*w*.8+frill));
+    }
+   }
+   p.needsUpdate = true; geo.computeVertexNormals();
+  });
+ }
+
+ /* marginal tentacles: many fine, short filaments */
+ const NT = low?128:208, SEG = 12, tent = [];
+ for(let i=0;i<NT;i++){
+  const th = (i+.5)/NT*TAU;
+  if(notch(th)>.3) continue;
+  tent.push({th, len:.45+rand()*.45, ph:rand()*6.28});
+ }
+ const tPos = new Float32Array(tent.length*SEG*6), tGeo = new THREE.BufferGeometry();
+ tGeo.setAttribute('position', new THREE.BufferAttribute(tPos,3));
+ const tentMat = new THREE.LineBasicMaterial({color:0xbfd8ff, transparent:true, opacity:.6, depthWrite:false});
+ const tl = new THREE.LineSegments(tGeo, tentMat); tl.frustumCulled = false; tl.renderOrder = 5; model.add(tl);
+ function tentPoint(T, v, t){
+  const root = pulse(V(Math.cos(T.th)*rim(T.th), exY(1), Math.sin(T.th)*rim(T.th)));
+  const wave = Math.sin(t*1.7 - v*5 + T.ph)*.11*v, out = .16*Math.sin(v*2.4) - uni.uC.value*.12*v;
+  const ox=Math.cos(T.th), oz=Math.sin(T.th);
+  return root.set(root.x + ox*out - oz*wave, root.y - T.len*v, root.z + oz*out + ox*wave);
+ }
+ function shapeTentacles(t){
+  let k = 0;
+  for(const T of tent){
+   let a = tentPoint(T,0,t);
+   for(let j=1;j<=SEG;j++){ const b = tentPoint(T,j/SEG,t); tPos.set([a.x,a.y,a.z,b.x,b.y,b.z], k); k+=6; a=b; }
+  }
+  tGeo.attributes.position.needsUpdate = true;
+ }
+
+ /* rhopalia */
+ const rhoMat = living(new THREE.MeshStandardMaterial({color:0xffd9a0, emissive:0x8a4a10}));
+ for(let i=0;i<8;i++){
+  const th=i*TAU/8, g = new THREE.SphereGeometry(.035,12,10);
+  g.translate(Math.cos(th)*rim(th)*.985, exY(1)+.015, Math.sin(th)*rim(th)*.985); mesh(g, rhoMat);
+ }
+
+ let time = 0;
+ function animate(t){
+  time = t;
+  const x = (t%2.8)/2.8;                              /* quick squeeze, slow recovery */
+  uni.uC.value = x<.34 ? .5-.5*Math.cos(x/.34*Math.PI) : .5+.5*Math.cos((x-.34)/.66*Math.PI);
+  group.position.y = .08*Math.sin(t*TAU/2.8 - 1.6);
+  shapeArms(t); shapeTentacles(t);
+ }
+ animate(0);
+
+ const world = p => p.add(model.position);             /* model -> group space */
+ const rest = v => ()=>world(pulse(v.clone()));
+ const down = V(0,-1,0), up = V(0,1,0);
+ const under = V(.1,-1,.5), over = V(0,1,.35), side = V(0,.12,1);
+ const anchors = {
+  bell:{p:rest(V(-.75,exY(.47),.25)), n:up, cam:V(0,.5,1)},
+  tentacles:{p:()=>world(tentPoint(tent[Math.floor(tent.length*.08)], .6, time)), n:null, cam:side},
+  arms:{p:()=>world(armCentre(1,.62,time,V())), n:null, cam:side},
+  mouth:{p:rest(V(0,my-.36,0)), n:down, cam:under},
+  radial:{p:rest(P(Math.PI*1.875,.72,.04)), n:null, cam:over},
+  ring:{p:rest(P(Math.PI*.22,.945,.04)), n:null, cam:over},
+  gonads:{p:rest(V(.45,subY(.4)+.11,.45)), n:null, cam:over},
+  cavity:{p:rest(P(Math.PI*1.25,.3,.08)), n:null, cam:over},
+  rhopalia:{p:rest(V(-rim(Math.PI), exY(1)+.02, 0)), n:null, cam:V(-1,.2,.5)}
+ };
+ const glow = {bell:[bellMat,underMat], tentacles:[], arms:[armMat], mouth:[mouthMat,lipMat], radial:[radialMat], ring:[ringMat], gonads:[gonadMat], cavity:[cavMat], rhopalia:[rhoMat]};
+ const base = new Map(Object.values(glow).flat().map(m=>[m,{e:m.emissive.clone(), o:m.opacity}]));
+ function highlight(key){
+  base.forEach((b,m)=>{ m.emissive.copy(b.e); m.opacity = b.o; });
+  (glow[key]||[]).forEach(m=>{ m.emissive.setHex(0xb07a18); m.opacity = Math.min(1, m.opacity*(key==='bell'?1.8:1.5)); });
+  tentMat.color.setHex(key==='tentacles'?0xffd477:0xbfd8ff); tentMat.opacity = key==='tentacles'?1:.6;
+ }
+ return {group, anchors, animate, highlight, radius:2.15, home:V(0,.4,1), up:V(0,1,.001), down:V(0,-1,.001)};
+}
+
+/* ===================== 6. SCENE, CAMERA, LABELS ===================== */
+function createEngine(){
+ const stage = $('stage'), overlay = $('overlay'), svg = $('lines');
+ const low = innerWidth<820 || (navigator.hardwareConcurrency||8) <= 4;
+ const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, powerPreference:'high-performance'});
+ let ratio = Math.min(devicePixelRatio, low?1.5:2);
+ renderer.setPixelRatio(ratio);
+ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+ renderer.shadowMap.enabled = !low; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+ stage.prepend(renderer.domElement);
+ const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x042338, .018);
+ const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+ scene.add(new THREE.HemisphereLight(0xbfeaff, 0x3a2a40, 1.5));
+ const sun = new THREE.DirectionalLight(0xfff0dc, 2.3); sun.position.set(3,7,4); sun.castShadow = true;
+ sun.shadow.mapSize.set(1024,1024); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02;
+ Object.assign(sun.shadow.camera, {left:-3.5,right:3.5,top:3.5,bottom:-3.5}); scene.add(sun);
+ const fill = new THREE.DirectionalLight(0x48d8ff, 1.1); fill.position.set(-5,1,-4); scene.add(fill);
+ const under = new THREE.DirectionalLight(0xffc9a0, 1.1); under.position.set(1,-6,3); scene.add(under);
+
+ /* shadow catcher under the starfish (invisible from below) */
+ const floor = new THREE.Mesh(new THREE.CircleGeometry(4,48), new THREE.ShadowMaterial({opacity:.3}));
+ floor.rotation.x = -Math.PI/2; floor.position.y = -.55; floor.receiveShadow = true; scene.add(floor);
+
+ /* marine snow */
+ const N = low?350:900, snow = new Float32Array(N*3), r = seeded(101);
+ for(let i=0;i<N;i++) snow.set([(r()-.5)*24, (r()-.5)*16, (r()-.5)*24], i*3);
+ const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snow,3));
+ scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({color:0xaee6f2, size:.035, transparent:true, opacity:.55, depthWrite:false})));
+
+ const controls = new OrbitControls(camera, renderer.domElement);
+ controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 2.5; controls.maxDistance = 30;
+
+ const animals = {star:createStarfish(low), jelly:createJellyfish(low)};
+ const spinners = {};
+ for(const k in animals){ const s = new THREE.Group(); s.add(animals[k].group); scene.add(s); spinners[k] = s; }
+ let cur = animals.star, tween = null, w = 1, h = 1, tags = [];
+
+ const fitDistance = () => cur.radius / Math.sin(THREE.MathUtils.degToRad(20)) * .98 / Math.min(1, camera.aspect*1.05);
+ function fly(dirWorld, dist){
+  const from = new THREE.Spherical().setFromVector3(camera.position);
+  const to = new THREE.Spherical().setFromVector3(dirWorld.clone().normalize().multiplyScalar(dist));
+  to.phi = Math.min(Math.PI-.02, Math.max(.02, to.phi));
+  let d = to.theta-from.theta; d = Math.atan2(Math.sin(d), Math.cos(d));
+  if(Math.abs(dirWorld.x)<.01 && Math.abs(dirWorld.z)<.01) d = -Math.atan2(Math.sin(from.theta), Math.cos(from.theta));
+  tween = {from, to, d, t:0};
+ }
+ const worldDir = v => v.clone().applyQuaternion(cur.group.getWorldQuaternion(new THREE.Quaternion()));
+ const stopSpin = () => { state.spin = false; $('bSpin').setAttribute('aria-pressed', false); };
+
+ function show(key){
+  for(const k in spinners) spinners[k].visible = k===key;
+  cur = animals[key]; floor.visible = key==='star';
+  tags.forEach(t=>{ t.el.remove(); t.line.remove(); });
+  tags = PARTS[key].map(([k,n])=>{
+   const el = document.createElement('button'); el.className = 'tag'; el.textContent = n; el.onclick = ()=>select(k);
+   const ln = document.createElementNS('http://www.w3.org/2000/svg','path'); ln.setAttribute('fill','none');
+   overlay.append(el); svg.append(ln);
+   return {key:k, el, line:ln};
+  });
+  resize(); reset();
+ }
+ function reset(){
+  for(const k in animals){ animals[k].group.rotation.set(0,0,0); spinners[k].rotation.set(0,0,0); }
+  $('turn').value = $('tilt').value = 0;
+  camera.position.copy(cur.home).normalize().multiplyScalar(fitDistance()); controls.target.set(0,0,0); tween = null; controls.update();
+ }
+ function highlight(key, move){
+  cur.highlight(key);
+  tags.forEach(t=>t.el.setAttribute('aria-pressed', t.key===key));
+  if(key && move){
+   cur.group.updateWorldMatrix(true,false);
+   const close = document.body.classList.contains('presenting') ? .92 : 1;
+   fly(worldDir(cur.anchors[key].cam), fitDistance()*close);
+  }
+ }
+ const zoom = f => { tween = null; camera.position.multiplyScalar(f).clampLength(controls.minDistance, controls.maxDistance); };
+ $('bIn').onclick = ()=>zoom(.82);
+ $('bOut').onclick = ()=>zoom(1.22);
+ $('bReset').onclick = ()=>{ select(null); reset(); };
+ $('bUp').onclick = ()=>{ stopSpin(); fly(worldDir(cur.up), fitDistance()); };
+ $('bDown').onclick = ()=>{ stopSpin(); fly(worldDir(cur.down), fitDistance()); };
+ $('turn').oninput = e => cur.group.rotation.y = THREE.MathUtils.degToRad(+e.target.value);
+ $('tilt').oninput = e => cur.group.rotation.x = THREE.MathUtils.degToRad(+e.target.value);
+ renderer.domElement.addEventListener('pointerdown', ()=>tween=null);
+
+ function resize(){
+  w = stage.clientWidth||1; h = stage.clientHeight||1;
+  const old = camera.aspect; renderer.setSize(w,h,false); camera.aspect = w/h; camera.updateProjectionMatrix();
+  if(Math.abs(old-camera.aspect)>.15) camera.position.setLength(fitDistance());
+ }
+ new ResizeObserver(resize).observe(stage);
+
+ /* labels: project anchors, then stack them in two columns so none overlap */
+ const P = V(), Nn = V(), toCam = V();
+ function layoutLabels(){
+  const on = state.labels, small = w<620, presenting = document.body.classList.contains('presenting');
+  const cols = [[],[]];
+  for(const t of tags){
+   const sel = state.part===t.key, a = cur.anchors[t.key];
+   P.copy(a.p()); cur.group.localToWorld(P);
+   let back = false;
+   if(a.n){ Nn.copy(worldDir(a.n)); back = Nn.dot(toCam.copy(camera.position).sub(P)) < 0; }
+   P.project(camera);
+   const x = (P.x+1)/2*w, y = (1-P.y)/2*h;
+   const vis = on && P.z<1 && x>-20 && x<w+20 && y>-20 && y<h+20 && (sel || (!presenting && !(small && (back || state.part))));
+   t.el.style.display = t.line.style.display = vis ? '' : 'none';
+   if(!vis) continue;
+   t.el.classList.toggle('back', back && !sel);
+   t.x = x; t.y = y; t.ew = t.el.offsetWidth;
+   cols[x<w/2?0:1].push(t);
+  }
+  cols.forEach((list,side)=>{
+   const gap = small?28:32, topPad = side? 16 : 76;
+   list.sort((a,b)=>a.y-b.y);
+   let last = topPad-gap;
+   for(const t of list){ t.ly = Math.max(t.y-12, last+gap); last = t.ly; }
+   let limit = h-32;
+   for(let i=list.length-1;i>=0;i--){ list[i].ly = Math.min(list[i].ly, limit); limit = list[i].ly-gap; }
+   for(const t of list){
+    const off = small?26:Math.min(120, w*.11);
+    const lx = Math.min(w-t.ew-6, Math.max(6, side ? t.x+off : t.x-off-t.ew));
+    t.el.style.transform = `translate(${lx}px,${t.ly}px)`;
+    const ex = side ? lx : lx+t.ew, sel = state.part===t.key;
+    t.line.setAttribute('d', `M${t.x} ${t.y}L${ex} ${t.ly+13}M${t.x-3} ${t.y}a3 3 0 1 0 6 0a3 3 0 1 0 -6 0`);
+    t.line.setAttribute('stroke', sel?'#f3c778':'rgba(190,235,245,.55)');
+    t.line.setAttribute('stroke-width', sel?2:1);
+   }
+  });
+ }
+
+ let last = performance.now(), sim = 0, frames = 0, since = last;
+ renderer.setAnimationLoop(now=>{
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  if(!state.paused){
+   sim += dt; cur.animate(sim);
+   if(state.spin && !state.part) spinners[state.animal].rotation.y += dt*.16;
+   for(let i=1;i<snow.length;i+=3){ snow[i] -= dt*.09; if(snow[i]<-8) snow[i] = 8; }
+   snowGeo.attributes.position.needsUpdate = true;
+  }
+  if(tween){
+   tween.t = Math.min(1, tween.t+dt/1.1);
+   const k = tween.t*tween.t*(3-2*tween.t), {from,to,d} = tween;
+   camera.position.setFromSphericalCoords(from.radius+(to.radius-from.radius)*k, from.phi+(to.phi-from.phi)*k, from.theta+d*k);
+   if(tween.t===1) tween = null;
+  }
+  controls.update(); scene.updateMatrixWorld();
+  layoutLabels();
+  renderer.render(scene, camera);
+  /* lower quality automatically on slow devices */
+  if(++frames===90){
+   if(90000/(now-since) < 28 && ratio>1){ ratio = 1; renderer.setPixelRatio(1); sun.castShadow = false; resize(); }
+   frames = 0; since = now;
+  }
+ });
+ return {show, highlight, resize};
+}
+/* ===================== 7. START ===================== */
+try{
+ THREE = await import('three');
+ ({OrbitControls} = await import('three/addons/controls/OrbitControls.js'));
+ view = createEngine();
+ $('msg').remove();
+ view.show(state.animal);
+ if(state.part) view.highlight(state.part, true);
+}catch(err){
+ console.error(err);
+ $('msg').textContent = 'The 3D view could not start. Check the internet connection (Three.js loads from a CDN) and use a browser with WebGL, then reload. The written information still works.';
+}
+</script>
+</body>
+</html>
